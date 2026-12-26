@@ -2303,7 +2303,7 @@ function renderLeagueTab() {
 
 const appName = (src) => ({ espn: "ESPN", yahoo: "Yahoo" }[src] || "Sleeper");
 // Each league's color: its app's (Sleeper cyan, ESPN red, Yahoo purple), a second shade for a second league on the same app
-const LEAGUE_COLORS = { sleeper: ["#00e1e0", "#5ef0a8", "#7fd1ff"], espn: ["#ff5a5f", "#ff9f43", "#ff7eb6"], yahoo: ["#a37cff", "#7c9bff", "#d38cff"] };
+const LEAGUE_COLORS = { sleeper: ["#13457a", "#19786a", "#2c63a3"], espn: ["#b3261e", "#a65f00", "#b03a5b"], yahoo: ["#5b3a9c", "#3f51b5", "#7b4fa0"] };
 function leagueColor(x) {
   const src = x?.source || "sleeper";
   const same = S.syncs.filter((y) => (y.source || "sleeper") === src);
@@ -3526,7 +3526,7 @@ function winProb(sum, teams) {
         <polygon points="${area}" fill="${ac}" fill-opacity=".35" clip-path="url(#wp-bot)"/>
         <line x1="0" x2="${w}" y1="${mid}" y2="${mid}" class="mid"/>
         ${marks.map(([mx]) => `<line x1="${mx}" x2="${mx}" y1="0" y2="${h}" class="q"/>`).join("")}
-        <polyline points="${line}" fill="none" stroke="#fff" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
+        <polyline points="${line}" fill="none" stroke="#161616" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
       </svg>
       <span class="wp-lab top"><img src="${logo(teams.home.abbr)}" alt=""> ${teams.home.abbr}</span>
       <span class="wp-lab bot"><img src="${logo(teams.away.abbr)}" alt=""> ${teams.away.abbr}</span>
@@ -3536,7 +3536,7 @@ function winProb(sum, teams) {
   </div>`;
 }
 
-// A team color that shows up on the dark background (falls back to the team's alternate color, then a light gray)
+// A team color that shows up on the white background (falls back to the team's alternate color, then a dark gray)
 function readable(t) {
   const lum = (hex) => {
     const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
@@ -3544,9 +3544,10 @@ function readable(t) {
     const n = parseInt(m[1], 16);
     return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
   };
-  if (lum(t.color) >= 0.3) return t.color;
-  if (lum(t.alt) >= 0.3) return t.alt;
-  return "#c7d0dc";
+  const ok = (c) => /^#?[0-9a-f]{6}$/i.test(c || "") && lum(c) <= 0.72;
+  if (ok(t.color)) return t.color;
+  if (ok(t.alt)) return t.alt;
+  return "#5f646b";
 }
 
 
@@ -4061,7 +4062,10 @@ async function loadNews(force) {
     const d = await getJSON(`${ESPN}/news?limit=100`);
     S.news = d.articles || [];
     S.newsAt = Date.now();
+    S.newsFailAt = 0;
   } catch (err) {
+    // remembered so the News tab shows a message instead of retrying in a tight loop
+    S.newsFailAt = Date.now();
     console.warn("news", err);
   }
 }
@@ -4207,6 +4211,10 @@ function renderNews() {
   const mine = new Set([...S.favs, ...S.mine.map((m) => m.pid)]);
   const mineOnly = S.newsMine;
   if (!S.news) {
+    if (S.newsFailAt && Date.now() - S.newsFailAt < 60000) {
+      $("#main").innerHTML = head + `<div class="empty">ESPN's headlines didn't load. Open this tab again in a minute to retry; the injury report above still works.</div>`;
+      return;
+    }
     $("#main").innerHTML = head + `<div class="empty">Loading news...</div>`;
     loadNews().then(() => { if (S.tab === "news" && !S.gameView) renderNews(); });
     return;
