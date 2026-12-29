@@ -5,7 +5,6 @@ main = "src/index.js"
 compatibility_date = "2026-10-01"
 
 [vars]
-SITE_ORIGIN = "https://joshuam0y.github.io"
-SITE_URL = "https://joshuam0y.github.io/joshua-moy-expert-nfl-picks/"
+SITE_URLS = "https://joshuamoy.com/nfl/, https://joshuam0y.github.io/joshua-moy-expert-nfl-picks/"
 GEMINI_MODEL = "gemini-3.8-flash"
 GEMINI_FALLBACK = "gemini-flash-lite-latest, gemini-flash-latest"

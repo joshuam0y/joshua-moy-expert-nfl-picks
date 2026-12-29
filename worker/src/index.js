@@ -31,9 +31,12 @@ game. Avoid jargon such as "ROS", "VOR" or "replacement level". No headings, tab
 Never use em dashes or en dashes. This is for fun, not financial advice.`;
 const JSON_RULES = "Reply with JSON only, in exactly the format the user asks for. Write any text in short, everyday words, with no em or en dashes.";
 
+// Addresses the site is served from; the first one is the default
+const siteUrls = (env) => env.SITE_URLS.split(",").map((u) => u.trim());
+
 function allowedOrigin(req, env) {
   const o = req.headers.get("Origin") || "";
-  return o === env.SITE_ORIGIN || /^http:\/\/localhost(:\d+)?$/.test(o) ? o : null;
+  return siteUrls(env).some((u) => new URL(u).origin === o) || /^http:\/\/localhost(:\d+)?$/.test(o) ? o : null;
 }
 
 function cors(req, env, extra = {}) {
@@ -75,14 +78,16 @@ export default {
       const state = crypto.randomUUID();
       const to = new URL(YAHOO_AUTH);
       to.search = new URLSearchParams({ client_id: env.YAHOO_CLIENT_ID, redirect_uri: callback, response_type: "code", language: "en-us", state }).toString();
-      return new Response(null, { status: 302, headers: { Location: to.toString(), "Set-Cookie": `ystate=${state}; Path=/yahoo; Max-Age=600; HttpOnly; Secure; SameSite=Lax` } });
+      // Remember which address they came from, so sign-in returns them there
+      const from = Math.max(0, siteUrls(env).findIndex((u) => (req.headers.get("Referer") || "").startsWith(new URL(u).origin + "/")));
+      return new Response(null, { status: 302, headers: { Location: to.toString(), "Set-Cookie": `ystate=${state}.${from}; Path=/yahoo; Max-Age=600; HttpOnly; Secure; SameSite=Lax` } });
     }
     if (url.pathname === "/yahoo/callback") {
       const state = url.searchParams.get("state");
-      const cookie = (req.headers.get("Cookie") || "").match(/ystate=([\w-]+)/)?.[1];
-      const back = new URL(env.SITE_URL);
+      const cookie = (req.headers.get("Cookie") || "").match(/ystate=([\w-]+)(?:\.(\d+))?/);
+      const back = new URL(siteUrls(env)[cookie?.[2]] || siteUrls(env)[0]);
       try {
-        if (!state || state !== cookie) throw new Error("Sign-in expired, please try again.");
+        if (!state || state !== cookie?.[1]) throw new Error("Sign-in expired, please try again.");
         const tokens = await yahooToken(env, { grant_type: "authorization_code", code: url.searchParams.get("code") || "" }, callback);
         back.hash = `#/league?yahoo=${b64url(JSON.stringify(tokens))}`;
       } catch (err) {
